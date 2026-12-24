@@ -5,6 +5,7 @@ from src.classification.edge_inference import EdgeAIInference
 from src.scheduler.downlink_scheduler import DownlinkScheduler
 from src.communication.downlink_communication import DownlinkCommunication
 from src.ground_station.ground_station_database import GroundStationDatabase
+from src.feedback.mission_feedback import MissionFeedback
 import pandas as pd
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -32,6 +33,7 @@ class SatelliteSimulator:
 
         self.scheduler = DownlinkScheduler(bandwidth_capacity_kb=20)
         self.ground_station = GroundStationDatabase()
+        self.feedback = MissionFeedback()
         self.communication = DownlinkCommunication(
     transmission_rate_kbps=100,
     packet_loss_rate=0.05
@@ -140,6 +142,15 @@ class SatelliteSimulator:
 
         # Display Ground Station Database
         self.ground_station.display_received_images()
+
+        print("\nGenerating Mission Feedback...")
+
+        self.feedback_results = self.feedback.generate_feedback(
+            self.communication_results,
+            self.schedule_results
+        )
+
+        self.feedback.display_feedback(self.feedback_results)
 
         return self.captured_images
 
