@@ -12,3 +12,15 @@ __pycache__/
 
 # Environment variables and secrets
 .env
+
+# Raw and processed datasets
+data/raw/
+data/processed/
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Python logs
+*.log
