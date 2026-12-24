@@ -6,6 +6,8 @@ from src.scheduler.downlink_scheduler import DownlinkScheduler
 from src.communication.downlink_communication import DownlinkCommunication
 from src.ground_station.ground_station_database import GroundStationDatabase
 from src.feedback.mission_feedback import MissionFeedback
+from src.replanning.replanning_engine import ReplanningEngine
+from src.scheduler.second_pass_scheduler import SecondPassScheduler
 import pandas as pd
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -34,6 +36,12 @@ class SatelliteSimulator:
         self.scheduler = DownlinkScheduler(bandwidth_capacity_kb=20)
         self.ground_station = GroundStationDatabase()
         self.feedback = MissionFeedback()
+        self.replanning = ReplanningEngine()
+
+        self.second_pass_scheduler = SecondPassScheduler(
+    bandwidth_capacity_kb=20
+)
+        
         self.communication = DownlinkCommunication(
     transmission_rate_kbps=100,
     packet_loss_rate=0.05
@@ -151,6 +159,31 @@ class SatelliteSimulator:
         )
 
         self.feedback.display_feedback(self.feedback_results)
+
+        self.next_pass_queue = self.replanning.prepare_next_pass(
+    self.communication_results,
+    self.schedule_results
+)
+        # Execute Second Satellite Downlink Pass
+
+        print("\nStarting Second Downlink Pass...")
+
+        self.second_pass_results = self.second_pass_scheduler.schedule_next_pass(
+            self.next_pass_queue
+        )
+
+        print("\nSECOND PASS SCHEDULING RESULTS")
+        print("-----------------------------------")
+
+        print("Images Selected:",
+            len(self.second_pass_results["selected_images"]))
+
+        print("Images Deferred:",
+            len(self.second_pass_results["deferred_images"]))
+
+        print("Bandwidth Used:",
+            round(self.second_pass_results["bandwidth_used_bytes"] / 1024, 2),
+            "KB")
 
         return self.captured_images
 
