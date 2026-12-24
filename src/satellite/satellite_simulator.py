@@ -61,214 +61,326 @@ class SatelliteSimulator:
 
     def capture_images(self):
 
-        print("\nStarting Satellite Image Acquisition...\n")
+        try:
+            print("\nStarting Satellite Image Acquisition...\n")
 
-        # Select images from dataset
-        selected_images = self.dataset.sample(
-            n=min(self.number_of_captures, len(self.dataset)),
-            random_state=42
-        )
-
-        start_time = datetime.now()
-
-        # Satellite image acquisition and Edge AI classification
-        for index, row in selected_images.iterrows():
-
-            image_path = Path(row["image_path"])
-            image_size = image_path.stat().st_size
-
-            capture_time = start_time + timedelta(
-                minutes=len(self.captured_images) * 5
+            # Select images from dataset
+            selected_images = self.dataset.sample(
+                n=min(self.number_of_captures, len(self.dataset)),
+                random_state=42
             )
 
-            classification = self.edge_ai.classify_image(
-                image_path
-            )
+            start_time = datetime.now()
 
-            image_record = {
-                "image_id": f"SAT_IMG_{len(self.captured_images) + 1:04d}",
-                "image_path": str(image_path),
-                "class_label": row["label"],
-                "predicted_class": classification["predicted_class"],
-                "confidence": classification["confidence"],
-                "capture_time": capture_time.isoformat(),
-                "image_size_bytes": image_size,
-                "mission_status": "PENDING"
-            }
+            # Satellite image acquisition and Edge AI classification
+            for index, row in selected_images.iterrows():
 
-            stored = self.storage.store_image(image_record)
+                image_path = Path(row["image_path"])
+                image_size = image_path.stat().st_size
 
-            if stored:
-                self.captured_images.append(image_record)
+                capture_time = start_time + timedelta(
+                    minutes=len(self.captured_images) * 5
+                )
 
-        print(
-            f"\nTotal images captured: {len(self.captured_images)}"
-        )
+                classification = self.edge_ai.classify_image(
+                    image_path
+                )
 
-        # Calculate mission priorities
-        print("\nCalculating Mission Priorities...")
+                image_record = {
+                    "image_id": f"SAT_IMG_{len(self.captured_images) + 1:04d}",
+                    "image_path": str(image_path),
+                    "class_label": row["label"],
+                    "predicted_class": classification["predicted_class"],
+                    "confidence": classification["confidence"],
+                    "capture_time": capture_time.isoformat(),
+                    "image_size_bytes": image_size,
+                    "mission_status": "PENDING"
+                }
 
-        stored_images = self.storage.get_stored_images()
+                stored = self.storage.store_image(image_record)
 
-        self.priority_results = []
-
-        for image_record in stored_images:
-
-            priority = self.priority_engine.calculate_priority(
-                image_record,
-                stored_images
-            )
-
-            self.priority_results.append(priority)
-
-        print("\nMission Priority Results")
-        print("-----------------------------------")
-
-        for result in self.priority_results:
+                if stored:
+                    self.captured_images.append(image_record)
 
             print(
-                f"{result['image_id']} | "
-                f"Priority Score: {result['priority_score']:.3f}"
+                f"\nTotal images captured: {len(self.captured_images)}"
             )
 
-        # FIRST DOWNLINK PASS
-        print("\nStarting Downlink Scheduling...")
+            # Calculate mission priorities
+            print("\nCalculating Mission Priorities...")
 
-        self.schedule_results = self.scheduler.schedule(
-            self.captured_images,
-            self.priority_results
-        )
+            stored_images = self.storage.get_stored_images()
 
-        self.scheduler.display_schedule(
-            self.schedule_results
-        )
+            self.priority_results = []
 
-        # First-pass communication
-        print("\nStarting Satellite-Ground Communication...")
+            for image_record in stored_images:
 
-        self.communication_results = self.communication.transmit_images(
-            self.schedule_results["selected_images"]
-        )
+                priority = self.priority_engine.calculate_priority(
+                    image_record,
+                    stored_images
+                )
 
-        self.communication.display_results(
-            self.communication_results
-        )
+                self.priority_results.append(priority)
 
-        # Store first-pass received images
-        self.ground_station.store_received_images(
-            self.communication_results["received_images"]
-        )
+            print("\nMission Priority Results")
+            print("-----------------------------------")
 
-        self.ground_station.display_received_images()
+            for result in self.priority_results:
 
-        # MISSION FEEDBACK
-        print("\nGenerating Mission Feedback...")
+                print(
+                    f"{result['image_id']} | "
+                    f"Priority Score: {result['priority_score']:.3f}"
+                )
 
-        self.feedback_results = self.feedback.generate_feedback(
-            self.communication_results,
-            self.schedule_results
-        )
+            # FIRST DOWNLINK PASS
+            print("\nStarting Downlink Scheduling...")
 
-        self.feedback.display_feedback(
-            self.feedback_results
-        )
-
-        # FIRST REPLANNING
-        self.next_pass_queue = self.replanning.prepare_next_pass(
-            self.communication_results,
-            self.schedule_results,
-            self.captured_images
-        )
-
-        # SECOND DOWNLINK PASS
-        print("\nStarting Second Downlink Pass...")
-
-        self.second_pass_results = (
-            self.second_pass_scheduler.schedule_next_pass(
-                self.next_pass_queue
+            self.schedule_results = self.scheduler.schedule(
+                self.captured_images,
+                self.priority_results
             )
-        )
 
-        print("\nSECOND PASS SCHEDULING RESULTS")
-        print("-----------------------------------")
-
-        print(
-            "Images Selected:",
-            len(self.second_pass_results["selected_images"])
-        )
-
-        print(
-            "Images Deferred:",
-            len(self.second_pass_results["deferred_images"])
-        )
-
-        print(
-            "Bandwidth Used:",
-            round(
-                self.second_pass_results["bandwidth_used_bytes"] / 1024,
-                2
-            ),
-            "KB"
-        )
-
-        # Second-pass communication
-        print("\nStarting Second Satellite-Ground Transmission...")
-
-        self.second_pass_communication_results = (
-            self.communication.transmit_images(
-                self.second_pass_results["selected_images"]
+            self.scheduler.display_schedule(
+                self.schedule_results
             )
-        )
 
-        self.communication.display_results(
-            self.second_pass_communication_results
-        )
+            # First-pass communication
+            print("\nStarting Satellite-Ground Communication...")
 
-        # Store second-pass received images
-        print("\nUpdating Ground Station Database...")
+            self.communication_results = (
+                self.communication.transmit_images(
+                    self.schedule_results["selected_images"]
+                )
+            )
 
-        self.ground_station.store_received_images(
-            self.second_pass_communication_results["received_images"]
-        )
+            self.communication.display_results(
+                self.communication_results
+            )
 
-        self.ground_station.display_received_images()
+            # Store first-pass received images
+            self.ground_station.store_received_images(
+                self.communication_results["received_images"]
+            )
 
-        # THIRD PASS REPLANNING
-        print("\nPreparing Third Pass...")
+            self.ground_station.display_received_images()
 
-        second_pass_failed_ids = (
-            self.second_pass_communication_results["failed_images"]
-        )
+            # MISSION FEEDBACK
+            print("\nGenerating Mission Feedback...")
 
-        second_pass_failed_images = [
-            image for image in self.captured_images
-            if image["image_id"] in second_pass_failed_ids
-        ]
+            self.feedback_results = self.feedback.generate_feedback(
+                self.communication_results,
+                self.schedule_results
+            )
 
-        self.third_pass_queue = (
-            self.second_pass_results["deferred_images"]
-            + second_pass_failed_images
-        )
+            self.feedback.display_feedback(
+                self.feedback_results
+            )
 
-        print("\nTHIRD PASS REPLANNING RESULTS")
-        print("-----------------------------------")
+            # FIRST REPLANNING
+            self.next_pass_queue = self.replanning.prepare_next_pass(
+                self.communication_results,
+                self.schedule_results,
+                self.captured_images
+            )
 
-        print(
-            "Failed Images to Retry:",
-            len(second_pass_failed_images)
-        )
+            # SECOND DOWNLINK PASS
+            print("\nStarting Second Downlink Pass...")
 
-        print(
-            "Deferred Images:",
-            len(self.second_pass_results["deferred_images"])
-        )
+            self.second_pass_results = (
+                self.second_pass_scheduler.schedule_next_pass(
+                    self.next_pass_queue
+                )
+            )
 
-        print(
-            "Total Images for Third Pass:",
-            len(self.third_pass_queue)
-        )
+            print("\nSECOND PASS SCHEDULING RESULTS")
+            print("-----------------------------------")
 
-        return self.captured_images
+            print(
+                "Images Selected:",
+                len(self.second_pass_results["selected_images"])
+            )
+
+            print(
+                "Images Deferred:",
+                len(self.second_pass_results["deferred_images"])
+            )
+
+            print(
+                "Bandwidth Used:",
+                round(
+                    self.second_pass_results["bandwidth_used_bytes"] / 1024,
+                    2
+                ),
+                "KB"
+            )
+
+            # Second-pass communication
+            print("\nStarting Second Satellite-Ground Transmission...")
+
+            self.second_pass_communication_results = (
+                self.communication.transmit_images(
+                    self.second_pass_results["selected_images"]
+                )
+            )
+
+            self.communication.display_results(
+                self.second_pass_communication_results
+            )
+
+            # Store second-pass received images
+            print("\nUpdating Ground Station Database...")
+
+            self.ground_station.store_received_images(
+                self.second_pass_communication_results["received_images"]
+            )
+
+            self.ground_station.display_received_images()
+
+            # THIRD PASS REPLANNING
+            print("\nPreparing Third Pass...")
+
+            second_pass_failed_ids = (
+                self.second_pass_communication_results["failed_images"]
+            )
+
+            second_pass_failed_images = [
+                image for image in self.captured_images
+                if image["image_id"] in second_pass_failed_ids
+            ]
+
+            self.third_pass_queue = (
+                self.second_pass_results["deferred_images"]
+                + second_pass_failed_images
+            )
+
+            print("\nTHIRD PASS REPLANNING RESULTS")
+            print("-----------------------------------")
+
+            print(
+                "Failed Images to Retry:",
+                len(second_pass_failed_images)
+            )
+
+            print(
+                "Deferred Images:",
+                len(self.second_pass_results["deferred_images"])
+            )
+
+            print(
+                "Total Images for Third Pass:",
+                len(self.third_pass_queue)
+            )
+
+            # THIRD DOWNLINK PASS
+            print("\nStarting Third Downlink Pass...")
+
+            self.third_pass_results = (
+                self.second_pass_scheduler.schedule_next_pass(
+                    self.third_pass_queue
+                )
+            )
+
+            print("\nTHIRD PASS SCHEDULING RESULTS")
+            print("-----------------------------------")
+
+            print(
+                "Images Selected:",
+                len(self.third_pass_results["selected_images"])
+            )
+
+            print(
+                "Images Deferred:",
+                len(self.third_pass_results["deferred_images"])
+            )
+
+            print(
+                "Bandwidth Used:",
+                round(
+                    self.third_pass_results["bandwidth_used_bytes"] / 1024,
+                    2
+                ),
+                "KB"
+            )
+
+            # Third-pass communication
+            print("\nStarting Third Satellite-Ground Transmission...")
+
+            self.third_pass_communication_results = (
+                self.communication.transmit_images(
+                    self.third_pass_results["selected_images"]
+                )
+            )
+
+            self.communication.display_results(
+                self.third_pass_communication_results
+            )
+
+            # Update Ground Station Database
+            print("\nUpdating Ground Station Database...")
+
+            self.ground_station.store_received_images(
+                self.third_pass_communication_results["received_images"]
+            )
+
+            self.ground_station.display_received_images()
+
+            # FINAL MISSION DELIVERY REPORT
+            print("\nFINAL MISSION DELIVERY REPORT")
+            print("-----------------------------------")
+
+            # Count successful deliveries in this simulation run
+            received_count = sum(
+                1 for image in self.captured_images
+                if image["mission_status"] == "RECEIVED"
+            )
+
+            # Convert third-pass failed IDs into complete image records
+            third_pass_failed_ids = (
+                self.third_pass_communication_results["failed_images"]
+            )
+
+            third_pass_failed_images = [
+                image for image in self.captured_images
+                if image["image_id"] in third_pass_failed_ids
+            ]
+
+            # Images remaining after the third pass
+            remaining_images = (
+                self.third_pass_results["deferred_images"]
+                + third_pass_failed_images
+            )
+
+            print(
+                "Total Images Captured:",
+                len(self.captured_images)
+            )
+
+            print(
+                "Total Images Received:",
+                received_count
+            )
+
+            print(
+                "Images Still Pending:",
+                len(remaining_images)
+            )
+
+            print(
+                "Remaining Image IDs:",
+                [image["image_id"] for image in remaining_images]
+            )
+
+            print(
+                "Successful Delivery Rate:",
+                f"{(received_count / len(self.captured_images) * 100):.2f}%"
+                if self.captured_images else "0.00%"
+            )
+
+            return self.captured_images
+
+        finally:
+            # Close database connection
+            self.ground_station.close()
 
     def display_captured_images(self):
 

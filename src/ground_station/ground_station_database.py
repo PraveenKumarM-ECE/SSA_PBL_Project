@@ -1,3 +1,4 @@
+
 import sqlite3
 import os
 
@@ -9,7 +10,6 @@ class GroundStationDatabase:
         os.makedirs(os.path.dirname(database_path), exist_ok=True)
 
         self.connection = sqlite3.connect(database_path)
-
         self.cursor = self.connection.cursor()
 
         self.create_table()
@@ -58,12 +58,20 @@ class GroundStationDatabase:
             "in Ground Station Database."
         )
 
+    def get_received_images(self):
+
+        self.cursor.execute("""
+            SELECT * FROM received_images
+        """)
+
+        return self.cursor.fetchall()
+
     def display_received_images(self):
 
-        self.cursor.execute(
-            "SELECT image_id, predicted_class, mission_status "
-            "FROM received_images"
-        )
+        self.cursor.execute("""
+            SELECT image_id, predicted_class, mission_status
+            FROM received_images
+        """)
 
         records = self.cursor.fetchall()
 
