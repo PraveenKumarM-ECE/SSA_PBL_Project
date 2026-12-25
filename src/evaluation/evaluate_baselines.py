@@ -84,8 +84,9 @@ def run_evaluation():
     fifo_results = baseline_scheduler.schedule_fifo(images)
 
     fifo_metrics = metrics_engine.calculate_metrics(
-        fifo_results
-    )
+    fifo_results,
+    priority_results
+)
 
     metrics_engine.display_metrics(
         "FIFO",
@@ -100,8 +101,9 @@ def run_evaluation():
     )
 
     smallest_metrics = metrics_engine.calculate_metrics(
-        smallest_results
-    )
+    smallest_results,
+    priority_results
+)
 
     metrics_engine.display_metrics(
         "SMALLEST IMAGE FIRST",
@@ -117,8 +119,9 @@ def run_evaluation():
     )
 
     intelligent_metrics = metrics_engine.calculate_metrics(
-        intelligent_results
-    )
+    intelligent_results,
+    priority_results
+)
 
     metrics_engine.display_metrics(
         "PROPOSED INTELLIGENT SCHEDULER",

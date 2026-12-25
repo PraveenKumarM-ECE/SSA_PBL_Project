@@ -1,14 +1,14 @@
 
 class PerformanceMetrics:
 
-    def calculate_metrics(self, schedule_results):
+    
+    def calculate_metrics(self, schedule_results, priority_results=None):
 
         selected_images = schedule_results["selected_images"]
         deferred_images = schedule_results["deferred_images"]
 
         total_images = len(selected_images) + len(deferred_images)
 
-        # Support both baseline and intelligent scheduler outputs
         bandwidth_used = schedule_results.get(
             "bandwidth_used_bytes",
             schedule_results.get("total_bytes", 0)
@@ -42,11 +42,27 @@ class PerformanceMetrics:
             "bandwidth_utilization_percent": bandwidth_utilization
         }
 
-        # Include mission priority when available
-        if "total_priority" in schedule_results:
+        # Calculate mission priority delivered by selected images
+        if priority_results is not None:
+
+            priority_map = {
+                result["image_id"]: result["priority_score"]
+                for result in priority_results
+            }
+
+            total_priority = sum(
+                priority_map.get(image["image_id"], 0)
+                for image in selected_images
+            )
+
+            metrics["total_priority"] = total_priority
+
+        elif "total_priority" in schedule_results:
+
             metrics["total_priority"] = schedule_results["total_priority"]
 
         return metrics
+
 
     def display_metrics(self, algorithm_name, metrics):
 
